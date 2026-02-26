@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Surveillance Dashboard</title>
+    
+    <!--=============== REMIXICONS ===============-->
+    <link href="https://cdn.jsdelivr.net/npm/remixicon@2.5.0/fonts/remixicon.css" rel="stylesheet">
+    
+    <!--=============== CSS ===============-->
+    <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+<body>
+    <div class="dashboard-container">
+        <!-- =============== HEADER =============== -->
+        <header>
+            <div class="title-group">
+                <h1>AI TRAFFIC SURVEILLANCE</h1>
+                <p style="color: var(--text-secondary); font-size: 0.85rem; margin-top: 0.25rem;">LANE VIOLATION DETECTION & RECOGNITION</p>
+            </div>
+            <div class="system-status">
+                <span class="status-dot"></span>
+                <span>SYSTEM ACTIVE</span>
+                <span id="session-time" style="color: var(--text-secondary); margin-left: 0.5rem; font-family: var(--mono-font);">00:00:00</span>
+            </div>
+        </header>
+
+        <!-- =============== FEED GRID =============== -->
+        <div class="feed-grid">
+            <!-- Raw Stream -->
+            <div class="feed-card">
+                <div class="feed-header">
+                    <span class="feed-label">RAW INPUT FEED</span>
+                    <i class="ri-video-line" style="color: var(--text-secondary);"></i>
+                </div>
+                <div class="feed-content">
+                    <img id="raw_vid" src="{{ url_for('video_raw') }}" alt="Raw stream">
+                </div>
+            </div>
+
+            <!-- Processed AI Output -->
+            <div class="feed-card" style="border-color: rgba(59, 130, 246, 0.2);">
+                <div class="feed-header">
+                    <span class="feed-label" style="color: var(--pri-blue);">AI ANALYTICS OUTPUT</span>
+                    <i class="ri-radar-line" style="color: var(--pri-blue);"></i>
+                </div>
+                <div class="feed-content">
+                    <img id="proc_vid" src="{{ url_for('video_processed') }}" alt="AI Output">
+                </div>
+            </div>
+        </div>
+
+        <!-- =============== CONTROLS PANEL =============== -->
+        <div class="controls-panel">
+            <form id="myform" class="operations-form" enctype="multipart/form-data" method="post">
+                
+                <!-- Media Configuration -->
+                <div class="control-group">
+                    <span class="control-label">MEDIA CONFIGURATION</span>
+                    <div class="input-wrapper">
+                        <label for="video" class="file-upload-label" style="flex: 1;">
+                            <i class="ri-upload-cloud-line"></i>
+                            <span id="file-name-display">Drop video file here...</span>
+                        </label>
+                        <input type="file" class="file-upload-hidden" name="video" id="video" onchange="document.getElementById('file-name-display').innerText = this.files[0].name">
+                        <button type="button" class="btn-primary" onclick="upload_file()">
+                            <i class="ri-upload-2-fill"></i> UPLOAD
+                        </button>
+                    </div>
+                    <button type="button" class="btn-primary" style="width: 100%; margin-top: 0.5rem;" onclick="video_inference()">
+                        <i class="ri-play-circle-fill"></i> START BATCH INFERENCE
+                    </button>
+                </div>
+
+                <!-- Network Inference -->
+                <div class="control-group">
+                    <span class="control-label">NETWORK SOURCE (LIVE)</span>
+                    <div class="input-wrapper">
+                        <input type="text" name="ip_address_textbox" id="ip_address_textbox" placeholder="RTSP/HTTP Stream URL" value="http://192.168.12.10:4747/video">
+                        <button type="button" class="btn-primary" onclick="live_inference()">
+                            <i class="ri-broadcast-line"></i> CONNECT
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Alerts & Reporting -->
+                <div class="control-group">
+                    <span class="control-label">ALERTS & REPORTS</span>
+                    <div class="toggle-item">
+                        <div style="display: flex; align-items: center; gap: 0.75rem;">
+                            <i class="ri-mail-send-line" style="color: var(--text-secondary);"></i>
+                            <span style="font-size: 0.9rem;">Email Notifications</span>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" name="alert_email_checkbox" id="alert_email_checkbox">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                    <div class="input-wrapper">
+                        <input type="email" name="alert_email_textbox" id="alert_email_textbox" placeholder="Alert Recipient Email" value="atulakku99@gmail.com">
+                    </div>
+                    <button type="button" class="btn-primary btn-secondary" style="width: 100%; margin-top: 1.5rem; background: rgba(59, 130, 246, 0.1); border-color: rgba(59, 130, 246, 0.2);" onclick="download_file()">
+                        <i class="ri-file-list-3-line"></i> GENERATE ANALYTICS REPORT
+                    </button>
+                </div>
+
+            </form>
+        </div>
+    </div>
+
+    <!-- =============== AJAX SCRIPTS =============== -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.5.1/jquery.min.js"></script>
+    <script>
+        // Form Prevention
+        $(document).ready(function () {
+            $('#myform').submit(function (e) { e.preventDefault(); });
+            
+            // Auto-trigger email setting sync if needed
+            $('#alert_email_checkbox').change(function () {
+                const data = {
+                    'alert_email_checkbox': $(this).is(':checked'),
+                    'alert_email_textbox': $('#alert_email_textbox').val(),
+                };
+                $.ajax({ type: 'POST', url: '/submit', data: data });
+            });
+
+            // Mini Dashboard Timer
+            let start = Date.now();
+            setInterval(() => {
+                let delta = Date.now() - start;
+                let hrs = Math.floor(delta / 3600000).toString().padStart(2, '0');
+                let mins = Math.floor((delta % 3600000) / 60000).toString().padStart(2, '0');
+                let secs = Math.floor((delta % 60000) / 1000).toString().padStart(2, '0');
+                document.getElementById('session-time').innerText = `${hrs}:${mins}:${secs}`;
+            }, 1000);
+        });
+
+        function upload_file() {
+            const formData = new FormData($('#myform')[0]);
+            $.ajax({
+                type: 'POST', url: '/submit', data: formData, processData: false, contentType: false,
+                success: function() { alert('Video Uploaded Successfully'); }
+            });
+        }
+
+        function video_inference() {
+            $.ajax({ type: 'POST', url: '/submit', data: { 'inference_video_button': 'true' } });
+        }
+
+        function live_inference() {
+            const data = {
+                'live_inference_button': 'true',
+                'live_inference_textbox': $('#ip_address_textbox').val(),
+            };
+            $.ajax({ type: 'POST', url: '/submit', data: data, error: function(xhr) { alert(xhr.responseText); } });
+        }
+
+        function download_file() {
+            $.ajax({
+                type: 'POST', url: '/submit', data: { 'download_button': 'True' }, xhrFields: { responseType: 'blob' },
+                success: function (blob, status, xhr) {
+                    const filename = "violation_report.xlsx";
+                    const URL = window.URL || window.webkitURL;
+                    const downloadUrl = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = downloadUrl; a.download = filename;
+                    document.body.appendChild(a); a.click();
+                    setTimeout(() => { URL.revokeObjectURL(downloadUrl); }, 100);
+                }
+            });
+        }
+    </script>
+</body>
+</html>

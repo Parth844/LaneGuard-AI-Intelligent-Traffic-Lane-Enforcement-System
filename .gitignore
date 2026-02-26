@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.env
+
+# Weights & Large Models
+weights/*.pt
+weights/*.onnx
+
+# Data & Temporary Files
+static/violations/*
+static/files/*
+*.jpg
+*.png
+*.mp4
+frames/
+logs/
+number_plate_log.txt
+report.xlsx
+violation_report.xlsx
+
+# IDEs
+.vscode/
+.idea/
+.DS_Store
+
+# Temporary Test Scripts
+verify_detector_fix.py
+diag*.py
+test_yolop.py
